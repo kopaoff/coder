@@ -1,0 +1,191 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,interactive-widget=resizes-content">
+<meta name="theme-color" content="#eef0fb">
+<title>Coder</title>
+<meta name="claude:search" content="Coder is a small messenger prototype in Russian. You can chat in several conversations, create new ones, pick a color theme and set your own chat background.">
+<link href="https://fonts.googleapis.com/css2?family=Golos+Text:wght@400;600&family=Unbounded:wght@700&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#eef0fb;--panel:#fff;--text:#1c1d33;--muted:#6b6e8c;--in:#fff;--acc:#4b45e0;--on:#fff;--wall:linear-gradient(160deg,#dfe3ff,#f6eefc);box-sizing:border-box;padding:env(safe-area-inset-top,0) 0 env(safe-area-inset-bottom,0)}
+*{box-sizing:border-box;margin:0}
+html,body{height:100%;min-height:100%;overflow:hidden}
+body{min-height:100vh;min-height:100dvh;overflow:hidden;-webkit-text-size-adjust:100%;font:16px/1.4 'Golos Text',system-ui,sans-serif;background:var(--panel);color:var(--text)}
+button,input{font:inherit;color:inherit}
+button{cursor:pointer;border:0;background:none}
+:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+.app{display:grid;grid-template-columns:280px 1fr;height:100%}
+aside,main{display:flex;flex-direction:column;min-height:0;min-width:0}
+aside{background:var(--panel);border-right:1px solid var(--bg)}
+header{display:flex;align-items:center;gap:8px;padding:12px 14px;background:var(--panel);min-height:60px}
+h1{font:700 22px Unbounded,system-ui,sans-serif;color:var(--acc);flex:1}
+.ico{font-size:20px;padding:4px 10px;border-radius:10px;background:var(--bg)}
+#list{overflow:auto;flex:1}
+.chat{display:block;width:100%;text-align:left;padding:12px 16px}
+.chat.on{background:var(--bg)}
+.chat small{display:block;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#name{font-weight:600;flex:1}
+#msgs{flex:1;overflow:auto;padding:16px;display:flex;flex-direction:column;gap:6px;background:var(--wall) center/cover}
+.m{max-width:80%;padding:8px 12px;border-radius:18px 18px 18px 4px;background:var(--in);align-self:flex-start;overflow-wrap:anywhere;white-space:pre-wrap}
+.m.me{align-self:flex-end;background:var(--acc);color:var(--on);border-radius:18px 18px 4px 18px}
+.m time{font-size:11px;opacity:.65;margin-left:8px}
+.empty{margin:auto;background:var(--panel);padding:8px 14px;border-radius:12px}
+form{display:flex;gap:8px;padding:10px;background:var(--panel)}
+form input{flex:1;min-width:0;border:0;background:var(--bg);border-radius:22px;padding:10px 16px}
+.send{background:var(--acc);color:var(--on);border-radius:22px;padding:0 18px}
+dialog{margin:auto;border:0;border-radius:20px;padding:20px;width:min(340px,92vw);background:var(--panel);color:var(--text)}
+dialog::backdrop{background:#0008}
+dialog h2{font-size:15px;margin:14px 0 8px}
+.row{display:flex;flex-wrap:wrap;gap:8px}
+.row button{padding:8px 14px;border-radius:12px;background:var(--bg)}
+.row .sw{width:56px;height:56px;border:2px solid var(--muted)}
+input[type=color]{width:56px;height:36px;border:0;background:none}
+#back{display:none}
+@media(max-width:760px){
+  html,body{width:100%;height:100%;height:100dvh;overflow:hidden}
+  .app{display:grid;grid-template-columns:minmax(0,1fr);height:100%;height:100dvh;min-height:0}
+  aside,main{width:100%;min-width:0;min-height:0}
+  main{display:none}
+  .app.open aside{display:none}
+  .app.open main{display:flex}
+  #back{display:block}
+  header{padding:calc(10px + env(safe-area-inset-top,0px)) 12px 10px;min-height:56px}
+  #msgs{padding:12px;overscroll-behavior:contain;-webkit-overflow-scrolling:touch}
+  #list{overscroll-behavior:contain;-webkit-overflow-scrolling:touch}
+  form{padding:10px 10px calc(10px + env(safe-area-inset-bottom,0px));}
+  form input{font-size:16px;min-height:42px}
+  .send{min-height:42px;padding:0 14px;white-space:nowrap}
+  dialog{width:calc(100vw - 28px);max-width:420px;max-height:calc(100dvh - 28px);overflow:auto;padding:18px;border-radius:18px}
+  dialog form{padding-bottom:0}
+  button,input{touch-action:manipulation}
+}
+@media(min-width:761px) and (max-width:900px){.app{grid-template-columns:240px minmax(0,1fr)}}
+</style>
+</head>
+<body>
+<div class="app" id="app">
+<aside>
+<header><h1>Coder</h1><button class="ico" id="add" aria-label="Новый чат">＋</button><button class="ico" id="gear" aria-label="Настройки">⚙</button></header>
+<div id="list"></div>
+</aside>
+<main>
+<header><button class="ico" id="back" aria-label="Назад">‹</button><span id="name"></span><button class="ico" id="gear2" aria-label="Настройки">⚙</button></header>
+<div id="msgs"></div>
+<form id="f"><input id="text" placeholder="Сообщение" autocomplete="off"><button class="send">Отправить</button></form>
+</main>
+</div>
+<dialog id="set">
+<p id="me"></p><button id="out">Выйти из аккаунта</button><h2>Тема</h2><div class="row" id="themes"></div>
+<h2>Свой цвет сообщений</h2><input type="color" id="color" aria-label="Цвет сообщений">
+<h2>Фон чата</h2><div class="row" id="walls"></div>
+<h2>Своё фото на фон</h2><input type="file" id="file" accept="image/*">
+<p id="note" role="status"></p>
+<form method="dialog" style="padding:14px 0 0;justify-content:end"><button class="send" style="padding:8px 18px">Готово</button></form>
+</dialog>
+<dialog id="auth">
+<h1>Coder</h1>
+<form id="af" style="padding:12px 0 0;flex-direction:column">
+<input id="un" placeholder="Имя (для регистрации)" maxlength="30">
+<input id="em" type="email" placeholder="Почта" required>
+<input id="pw" type="password" placeholder="Пароль, от 6 символов" minlength="6" required>
+<button class="send" style="padding:10px" value="in">Войти</button>
+<button value="up">Создать профиль</button>
+<p id="err" role="alert"></p>
+</form>
+</dialog>
+<dialog id="new">
+<form method="dialog" id="nf" style="padding:0;flex-wrap:wrap"><input id="nn" type="email" placeholder="Почта друга"><button class="send" value="ok">Создать чат</button></form>
+</dialog>
+<script type="module">
+const V='https://www.gstatic.com/firebasejs/10.12.0/firebase-';
+const {initializeApp}=await import(V+'app.js');
+const A=await import(V+'auth.js');
+const F=await import(V+'firestore.js');
+
+// ВСТАВЬ СЮДА настройки своего проекта Firebase
+const config={
+  apiKey:"AIzaSyBpoBGW8EvVfJ3TWNhPb5m1ZQYPD-Zy6ns",
+  authDomain:"coder-5d5f1.firebaseapp.com",
+  projectId:"coder-5d5f1",
+  storageBucket:"coder-5d5f1.firebasestorage.app",
+  messagingSenderId:"795995976442",
+  appId:"1:795995976442:web:13a41048e3183572c94f43",
+  measurementId:"G-X40SK1M0PD"
+};
+
+const $=id=>document.getElementById(id);
+const T={'Индиго':['#eef0fb','#fff','#1c1d33','#6b6e8c','#fff','#4b45e0'],'Ночь':['#232840','#171b2e','#eceefe','#9ca0c4','#2a3050','#7c74ff'],'Мята':['#e3f4ee','#fbfffd','#12332b','#54776d','#fff','#08785f'],'Закат':['#3a2238','#28162a','#ffeef3','#c99db6','#4a2b47','#d63d6b']};
+const W=['linear-gradient(160deg,#dfe3ff,#f6eefc)','linear-gradient(160deg,#0f1226,#2d2463)','linear-gradient(160deg,#c9f2e3,#cfe6ff)','linear-gradient(160deg,#ffb88c,#8e3b76)'];
+let S={theme:'Индиго',acc:null,wall:null};
+try{Object.assign(S,JSON.parse(localStorage.coderLook||'{}'))}catch(e){}
+const el=(tag,cls,text)=>{const e=document.createElement(tag);e.className=cls;e.textContent=text;return e};
+function look(){
+const t=T[S.theme],r=document.documentElement.style;
+['bg','panel','text','muted','in','acc'].forEach((k,i)=>r.setProperty('--'+k,t[i]));
+if(S.acc)r.setProperty('--acc',S.acc);
+$('color').value=S.acc||(t[5]);
+$('msgs').style.background=S.wall?S.wall+' center/cover':'';
+try{localStorage.coderLook=JSON.stringify(S);$('note').textContent=''}catch(e){$('note').textContent='Фото слишком большое, не сохранится.'}}
+Object.keys(T).forEach(k=>{const b=el('button','',k);b.onclick=()=>{S.theme=k;S.acc=null;look()};$('themes').append(b)});
+W.forEach((w,i)=>{const b=el('button','sw','');b.style.background=w;b.setAttribute('aria-label','Фон '+(i+1));b.onclick=()=>{S.wall=w;look()};$('walls').append(b)});
+$('color').oninput=e=>{S.acc=e.target.value;look()};
+$('file').onchange=async e=>{const f=e.target.files[0];if(!f)return;try{const i=await createImageBitmap(f),k=Math.min(1,1200/Math.max(i.width,i.height)),c=document.createElement('canvas');c.width=i.width*k;c.height=i.height*k;c.getContext('2d').drawImage(i,0,0,c.width,c.height);S.wall=`url(${c.toDataURL('image/jpeg',.75)})`;look()}catch(x){$('note').textContent='Фото не открылось, выбери JPG или PNG.'}};
+look();
+$('back').onclick=()=>$('app').classList.remove('open');
+$('gear').onclick=$('gear2').onclick=()=>$('set').showModal();
+
+if(config.apiKey==='ВСТАВЬ'){$('name').textContent='Нужна настройка';$('msgs').append(el('div','empty','Вставь настройки Firebase в файл index.html'));$('app').classList.add('open');throw new Error('no config')}
+
+const app=initializeApp(config),auth=A.getAuth(app),db=F.getFirestore(app);
+let me,chats=[],cur=null,stopChats,stopMsgs;
+$('auth').oncancel=e=>e.preventDefault();
+const fail=x=>alert('Не получилось: '+(x.code||x.message));
+
+$('af').onsubmit=async e=>{e.preventDefault();$('err').textContent='';
+const up=e.submitter.value==='up',em=$('em').value.trim().toLowerCase(),pw=$('pw').value,n=$('un').value.trim();
+try{if(up){if(!n){$('err').textContent='Напиши имя';return}
+const {user}=await A.createUserWithEmailAndPassword(auth,em,pw);
+await F.setDoc(F.doc(db,'users',em),{uid:user.uid,name:n,email:em,createdAt:F.serverTimestamp()})}
+else await A.signInWithEmailAndPassword(auth,em,pw)}
+catch(x){$('err').textContent='Ошибка: '+(x.code||x.message||'не удалось выполнить операцию')}};
+$('out').onclick=async()=>{await A.signOut(auth);location.reload()};
+
+A.onAuthStateChanged(auth,u=>{me=u;stopChats?.();stopMsgs?.();stopMsgs=null;cur=null;chats=[];list();
+if(!u){$('auth').showModal();return}
+$('auth').close();$('me').textContent=u.email;
+stopChats=F.onSnapshot(F.query(F.collection(db,'chats'),F.where('members','array-contains',u.uid)),s=>{chats=s.docs.map(d=>({id:d.id,...d.data()}));list()},fail)});
+
+const title=c=>c.names[c.members.find(i=>i!==me.uid)]||'Избранное';
+function list(){$('list').replaceChildren(...chats.map(c=>{const b=el('button','chat'+(c.id===cur?' on':''),title(c));b.onclick=()=>open(c);return b}))}
+function open(c){cur=c.id;$('name').textContent=title(c);$('app').classList.add('open');list();stopMsgs?.();
+stopMsgs=F.onSnapshot(F.query(F.collection(db,'chats',c.id,'messages'),F.orderBy('at'),F.limitToLast(200)),s=>{
+$('msgs').replaceChildren(...s.docs.map(d=>{const m=d.data(),x=el('div','m'+(m.from===me.uid?' me':''),m.text);
+x.append(el('time','',m.at?m.at.toDate().toLocaleTimeString('ru',{hour:'2-digit',minute:'2-digit'}):'…'));return x}));
+$('msgs').scrollTop=1e9},fail)}
+$('f').onsubmit=async e=>{e.preventDefault();const t=$('text').value.trim();if(!t||!cur)return;$('text').value='';
+try{await F.addDoc(F.collection(db,'chats',cur,'messages'),{text:t,from:me.uid,at:F.serverTimestamp()})}catch(x){$('text').value=t;fail(x)}};
+
+$('add').onclick=()=>{$('nn').value='';$('new').returnValue='';$('new').showModal()};
+$('new').onclose=async()=>{if($('new').returnValue!=='ok')return;const em=$('nn').value.trim().toLowerCase();
+if(!em||em===me.email.toLowerCase()){alert('Укажи почту другого пользователя');return}
+try{
+const f=(await F.getDoc(F.doc(db,'users',em))).data();
+if(!f||!f.uid){alert('Друг ещё не зарегистрирован или его профиль не найден');return}
+const myEmail=(me.email||'').toLowerCase();
+if(!myEmail){alert('У аккаунта не указан адрес почты');return}
+let mine=(await F.getDoc(F.doc(db,'users',myEmail))).data();
+if(!mine||!mine.uid){
+  mine={uid:me.uid,name:(me.displayName||myEmail.split('@')[0]||'Пользователь'),email:myEmail,createdAt:F.serverTimestamp()};
+  await F.setDoc(F.doc(db,'users',myEmail),mine);
+}
+const myName=typeof mine.name==='string'&&mine.name.trim()?mine.name.trim():(me.displayName||myEmail.split('@')[0]||'Пользователь');
+const friendName=typeof f.name==='string'&&f.name.trim()?f.name.trim():(em.split('@')[0]||'Пользователь');
+const members=[me.uid,f.uid].sort(),id=members.join('_');
+const c={members,memberEmails:{[me.uid]:myEmail,[f.uid]:em},names:{[me.uid]:myName,[f.uid]:friendName}};
+await F.setDoc(F.doc(db,'chats',id),c);open({id,...c})
+}catch(x){fail(x)}};
+window.addEventListener('beforeunload',()=>{stopChats?.();stopMsgs?.()});
+</script>
+</body>
+</html>
